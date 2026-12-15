@@ -45,9 +45,7 @@ it is built for. effortless uses it in two places:
 | | |
 |---|---|
 | **The judge** | reads each prompt and picks the effort, in about a second, on your own Claude login |
-| **Compaction** | every compaction, `/compact` and the automatic one included, is summarized by Haiku. If Haiku fails, Claude Code compacts as usual |
-
-Compaction is switched in Settings → Handoff → Compact with.
+| **Compaction** (optional) | Claude Code native compacts by default. Set Settings → Handoff & alerts → Compact with to **Haiku**, and every compaction, `/compact` and the automatic one included, is summarized by Haiku from a shortened transcript. If Haiku fails, Claude Code compacts as usual |
 
 ## Install
 
@@ -99,7 +97,7 @@ Prefer it quiet? Settings → Customize has a **Minimal** look with no bar. It a
 
 ### When a chat gets heavy
 
-When the cache has gone cold on a big chat, the bar turns to ice with **Compact** and **Handoff**:
+With the cold-cache alert switched on (Settings → Handoff & alerts), when the cache has gone cold on a big chat, the bar turns to ice with **Compact** and **Handoff**:
 
 <p align="center"><img src="docs/readme/cold.gif" alt="The Chat went cold bar, breathing" width="100%"></p>
 
@@ -108,12 +106,13 @@ git and saves a detailed `HANDOFF.md` under `docs/` (or the project root), at Me
 
 <p align="center"><img src="docs/readme/handoff.png" alt="The Handoff bar with Quick and Full" width="100%"></p>
 
-**Compact** takes an optional note for what the summary should keep. Every compaction, also `/compact` and the automatic one, is written by **Haiku** by default, which Anthropic recommends for compaction at a fraction of the chat model's price; if Haiku fails, Claude Code compacts as usual. Switch it in Settings → Handoff → Compact with.
+**Compact** takes an optional note for what the summary should keep. Claude Code native writes the summary by default. Settings → Handoff & alerts → Compact with switches every compaction, also `/compact` and the automatic one, to **Haiku**, at a fraction of the chat model's price; if Haiku fails, Claude Code compacts as usual.
 
 <p align="center"><img src="docs/readme/compact.png" alt="The Compact bar with an optional summary field" width="100%"></p>
 
-The bar also warns when a chat is getting swamped (each message re-reads a lot of context), when a 5-hour or weekly
-limit passes 80% (with a Save mode that caps effort at Medium), and when your judge stops answering.
+The bar can also warn when a chat is getting swamped (each message re-reads a lot of context), when a 5-hour or weekly
+limit passes 80% (with a Save mode that caps effort at Medium), when the cache has gone cold, and when your judge stops answering.
+Only the judge-down alert is on by default: switch each one on or off in Settings → Handoff & alerts.
 
 ### Settings
 
@@ -200,7 +199,7 @@ Tested on Claude Code 2.1.285 (stable), 2.1.286 and 2.1.288 at 80 and 120 column
 | `/effortless auto` | Auto on or off |
 | `/effortless handoff` / `handoff full` [focus] | hands off without the bar, with your last choice of what follows; text after it is what the next session is for |
 | `/effortless stats` | what the prompts Auto steered cost this session, per effort, and what the judge took (Haiku split by why it was asked) |
-| `/effortless cold`, `swamp`, `hot`, `down` | shows that bar now, to try it |
+| `/effortless cold`, `swamp`, `hot`, `down` | shows that bar now, to try it, while its alert is switched on in Settings → Handoff & alerts |
 | `/effortless debug` | what the mod sees, and on its last line the model and effort the last request ran on |
 
 ## Open source
@@ -215,6 +214,14 @@ claude plugin validate .
 claude plugin test .
 claude --plugin-dir .
 ```
+
+This repo is a fork of [HeyCubit/effortless](https://github.com/HeyCubit/effortless). After you clone it, run this once, so that `gh` opens pull requests and issues on this fork, not on the upstream repo:
+
+```bash
+gh repo set-default capyBearista/effortless
+```
+
+`gh` keeps this setting in the clone's own `.git/config`, so each new clone needs it again.
 
 `tools/render-band` draws the bar the way the desktop app does, without opening it; the images in this README come from it.
 

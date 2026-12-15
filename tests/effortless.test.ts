@@ -113,6 +113,8 @@ const FOOTER = { plugin: 'effortless', surface: 'desktop', component: 'SessionMo
 
 /** The band above the prompt on desktop: it draws nothing (only the terminal has rows there). */
 const DESK_BAND = { plugin: 'effortless', surface: 'desktop', ...BAND } as never
+/** The context, running-low and cold-cache alerts start off: the tests that draw them switch them on. */
+const ALERTS_ON = { options: { hide: 'reason' } } as never
 
 /** What a mounted tree draws, as text: its elements, props and strings. */
 /** Nothing shows above the prompt on desktop: only the hidden hover cards, revealed by hovering the footer. */
@@ -812,7 +814,7 @@ describe('cache countdown', () => {
     return band
   }
 
-  test('Compact appears only once the cache is cold, and a click compacts', async ($, on) => {
+  test('Compact appears only once the cache is cold, and a click compacts', ALERTS_ON, async ($, on) => {
     engine(on)
     on('session.usage', () => ({ value: { context: { tokens: 500_000, window: 1_000_000, percent: 50 } } }) as never)
     const mocked = mock.clock(on)
@@ -846,7 +848,7 @@ describe('cache countdown', () => {
     await band.unmount()
   })
 
-  test('/effortless cold shows Cold and the Compact button at once, for testing', async ($, on) => {
+  test('/effortless cold shows Cold and the Compact button at once, for testing', ALERTS_ON, async ($, on) => {
     engine(on)
     mock.clock(on)
     answer(on, { ephemeral_1h_input_tokens: 500 })
@@ -854,7 +856,7 @@ describe('cache countdown', () => {
     const footer = await $.ui.mount(FOOTER)
     await step($)
     const reply = await $.command.run({ command: 'effortless', args: 'cold' })
-    expect(String(reply.text)).toContain('cold')
+    expect(String(reply.text)).toContain('The cold-cache band is showing now')
     expect(await drawn(footer)).toContain(shows('❄ Cold'))
     expect(await footer.find({ key: 'compact' })).toBeUndefined()
     const band = await coldBand($)
@@ -863,7 +865,7 @@ describe('cache countdown', () => {
     await footer.unmount()
   })
 
-  test('a compact that fails says why in a toast, nothing breaks', async ($, on) => {
+  test('a compact that fails says why in a toast, nothing breaks', ALERTS_ON, async ($, on) => {
     engine(on)
     on('session.usage', () => ({ value: { context: { tokens: 500_000, window: 1_000_000, percent: 50 } } }) as never)
     const mocked = mock.clock(on)
@@ -1122,10 +1124,10 @@ describe('judge choice (plugin settings)', () => {
       bias: 0,
       floor: 'low',
       ceiling: 'max',
-      hide: ['reason'],
+      hide: ['reason', 'swamp', 'hot', 'cold'],
       swampAt: 70,
       layout: 'default',
-      compactWith: 'haiku',
+      compactWith: 'native',
       handoffButton: 'advised',
       helpers: 'off',
       theme: 'violet',
@@ -1669,7 +1671,7 @@ describe('compaction by Haiku', () => {
     expect(text).toContain('[3000 more characters]')
   })
 
-  test('Haiku writes the summary, with the note typed after /compact; Claude Code does not compact', async ($, on) => {
+  test('set to Haiku, Haiku writes the summary, with the note typed after /compact; Claude Code does not compact', { options: { compactWith: 'haiku' } } as never, async ($, on) => {
     engine(on, {}, 'claude-opus-5-5', said as never)
     const ran = core(on)
     const asked: { model: string; prompt: string }[] = []
@@ -1684,7 +1686,7 @@ describe('compaction by Haiku', () => {
     expect(out.messages?.[0].text).toContain('rename userId across the app')
   })
 
-  test('when Haiku fails, Claude Code compacts as usual and a toast says why', async ($, on) => {
+  test('set to Haiku, when Haiku fails, Claude Code compacts as usual and a toast says why', { options: { compactWith: 'haiku' } } as never, async ($, on) => {
     engine(on)
     const ran = core(on)
     const toasts: string[] = []
@@ -1698,7 +1700,7 @@ describe('compaction by Haiku', () => {
     expect(toasts.join(' ')).toContain('Haiku could not compact')
   })
 
-  test("set to the chat's model, Claude Code compacts and Haiku is never asked", { options: { compactWith: 'session' } } as never, async ($, on) => {
+  test('by default, Claude Code native compacts and Haiku is never asked', async ($, on) => {
     engine(on)
     const ran = core(on)
     let asked = 0
@@ -1750,7 +1752,7 @@ describe('deciding glow', () => {
 })
 
 describe('cold band', () => {
-  test('shows above the prompt when the cache is cold, compacts in one click, and hides until the next cold', async ($, on) => {
+  test('shows above the prompt when the cache is cold, compacts in one click, and hides until the next cold', ALERTS_ON, async ($, on) => {
     engine(on)
     mock.clock(on)
     on('session.compact', () => ({ value: { messages: [] } }) as never)
@@ -2155,7 +2157,7 @@ describe('swamp band and setup entry', () => {
     await band?.unmount()
   })
 
-  test('at a 20% threshold the same chat is swamped', { options: { swampAt: '20' } } as never, async ($, on) => {
+  test('at a 20% threshold the same chat is swamped', { options: { swampAt: '20', hide: 'reason' } } as never, async ($, on) => {
     engine(on)
     const mocked = mock.clock(on)
     on('session.usage', () => ({ value: { context: { tokens: 208_000, window: 1_000_000, percent: 21 } } }) as never)
@@ -2169,7 +2171,7 @@ describe('swamp band and setup entry', () => {
     await band.unmount()
   })
 
-  test('a swamped context shows Compact and Handoff above the prompt; closing hides it until the context grows', async ($, on) => {
+  test('a swamped context shows Compact and Handoff above the prompt; closing hides it until the context grows', ALERTS_ON, async ($, on) => {
     engine(on)
     const mocked = mock.clock(on)
     let tokens = 180_000
@@ -2194,7 +2196,7 @@ describe('swamp band and setup entry', () => {
     await again.unmount()
   })
 
-  test('the swamp band waits while a turn runs and comes back when it ends', async ($, on) => {
+  test('the swamp band waits while a turn runs and comes back when it ends', ALERTS_ON, async ($, on) => {
     engine(on)
     const mocked = mock.clock(on)
     on('turn.complete', () => ({ text: '' }) as never)
@@ -2214,7 +2216,7 @@ describe('swamp band and setup entry', () => {
     await after.unmount()
   })
 
-  test('while compacting, the swamp band steps aside: the card under the reply says it', async ($, on) => {
+  test('while compacting, the swamp band steps aside: the card under the reply says it', ALERTS_ON, async ($, on) => {
     engine(on)
     const mocked = mock.clock(on)
     let release = () => {}
@@ -2243,7 +2245,7 @@ describe('swamp band and setup entry', () => {
     await band.unmount()
   })
 
-  test('Compact shows its card above the prompt at once: Compacting while it runs, then Compact complete until the next reply', async ($, on) => {
+  test('Compact shows its card above the prompt at once: Compacting while it runs, then Compact complete until the next reply', ALERTS_ON, async ($, on) => {
     engine(on)
     const mocked = mock.clock(on)
     let release = () => {}
@@ -2286,7 +2288,7 @@ describe('swamp band and setup entry', () => {
     await later.unmount()
   })
 
-  test('a swamped chat draws no card under the reply: the band above the prompt says it', async ($, on) => {
+  test('a swamped chat draws no card under the reply: the band above the prompt says it', ALERTS_ON, async ($, on) => {
     engine(on)
     const mocked = mock.clock(on)
     on('session.usage', () => ({ value: { context: { tokens: 200_000, window: 250_000, percent: 80 } } }) as never)
@@ -2377,7 +2379,22 @@ describe('running hot and judge down', () => {
     expect(resetLabel(null, now)).toBe('')
   })
 
-  test('a limit past 80% shows the running-hot band; save mode can be switched on', async ($, on) => {
+  test('by default a limit past 80% draws no running-hot band', async ($, on) => {
+    engine(on)
+    const mocked = mock.clock(on)
+    on('session.usage', () => ({ value: { context: { tokens: 1000, window: 200_000, percent: 1 }, rateLimits: [
+      { kind: 'five_hour', percentUsed: 84, resetsAt: '2026-10-06T14:20:00Z' },
+    ] } }) as never)
+    on('ui.toast', () => ({ value: undefined }) as never)
+    await start($, on)
+    const guide = await $.ui.mount(DESK_BAND)
+    await guide.press({ key: 'setup-close' })
+    await guide.unmount()
+    await mocked.advance(16_000)
+    await drawsNothing($, DESK_BAND)
+  })
+
+  test('a limit past 80% shows the running-hot band; save mode can be switched on', ALERTS_ON, async ($, on) => {
     engine(on)
     const mocked = mock.clock(on)
     on('session.usage', () => ({ value: { context: { tokens: 1000, window: 200_000, percent: 1 }, rateLimits: [
@@ -2400,6 +2417,20 @@ describe('running hot and judge down', () => {
     await band.press({ key: 'hot-save' })
     expect(said.join(' ')).toContain('save mode on')
     await band.unmount()
+  })
+
+  test('a switched-off judge-down alert does not show while the judge fails', { options: { decisionModels: 'typesafe/jev-latest', hide: 'down' } } as never, async ($, on) => {
+    engine(on, { TYPESAFE_API_KEY: 'k' })
+    mock.clock(on)
+    judgeSays(on, '{"haiku":"low","sonnet":"low","opus":"low","why":"x"}')
+    on('http.fetch', () => ({ value: { status: 402, ok: false, headers: {}, text: 'payment required' } }))
+    on('ui.toast', () => ({ value: undefined }) as never)
+    await start($, on)
+    const guide = await $.ui.mount(DESK_BAND)
+    await guide.press({ key: 'setup-close' })
+    await guide.unmount()
+    await $.prompt.submit({ text: 'refactor the sync engine end to end', wait: false, origin: { kind: 'composer' } })
+    await drawsNothing($, DESK_BAND)
   })
 
   test('a failing judge shows the judge-down band until it answers again', { options: { decisionModels: 'typesafe/jev-latest' } } as never, async ($, on) => {
@@ -2588,8 +2619,10 @@ describe('settings panel', () => {
     await panel.select({ key: 'settings-skill', value: 'session-handoff' })
     // Which model writes a compaction sits with the handoff settings.
     expect(await panel.find({ key: 'settings-compact-with' })).toBeDefined()
+    expect(await drawn(panel)).toContain('Claude Code native')
     expect(await panel.find({ key: 'show-box-swamp' })).toBeDefined()
     expect(await panel.find({ key: 'show-box-cold' })).toBeDefined()
+    expect(await panel.find({ key: 'show-box-down' })).toBeDefined()
     await panel.press({ key: 'settings-back' })
     // The cards say what is set, unsaved changes included.
     expect(await drawn(panel)).toContain('Smarter · medium to max · helpers')
@@ -2602,7 +2635,8 @@ describe('settings panel', () => {
     expect(await panel.find({ key: 'show-box-swamp' })).toBeUndefined()
     expect(set).toEqual([])
     await panel.press({ key: 'settings-save' })
-    expect(set).toContainEqual({ key: 'effortless.hide', value: 'timer' })
+    // The context, running-low and cold-cache alerts start off and stay off.
+    expect(set).toContainEqual({ key: 'effortless.hide', value: 'swamp,hot,cold,timer' })
     expect(set).toContainEqual({ key: 'effortless.handoffSkill', value: 'session-handoff' })
     expect(set).toContainEqual({ key: 'effortless.effortBias', value: '1' })
     expect(set).toContainEqual({ key: 'effortless.effortFloor', value: 'medium' })
@@ -2620,8 +2654,46 @@ describe('settings panel', () => {
 })
 
 describe('switching parts off', () => {
-  test('readConfig keeps only parts that can be switched off; the judge-down alert is not among them', () => {
-    expect(readConfig({ hide: 'swamp, handoff,bogus,down' }).hide).toEqual(['swamp', 'handoff'])
+  for (const kind of ['swamp', 'hot', 'cold'] as const)
+    test(`by default /effortless ${kind} says the alert is switched off and draws nothing`, async ($, on) => {
+      on('session.start', (_$, e) => ({ cwd: e.cwd }) as never)
+      on('command.register', () => ({ value: undefined }) as never)
+      engine(on)
+      mock.clock(on)
+      on('session.usage', () => ({ value: { context: { tokens: 900_000, window: 1_000_000, percent: 90 } } }) as never)
+      await $.session.start({ cwd: '.', surface: 'desktop', isInteractive: true } as never)
+      const guide = await $.ui.mount(DESK_BAND)
+      await guide.press({ key: 'setup-close' })
+      await guide.unmount()
+      const answer = (await $.command.run({ command: 'effortless', args: kind } as never)) as { text?: string }
+      expect(answer.text).toContain('switched off')
+      expect(answer.text).toContain('Settings → Handoff & alerts')
+      await drawsNothing($, DESK_BAND)
+    })
+
+  test('/effortless down says so when the judge-down alert is switched off', { options: { hide: 'down' } } as never, async ($, on) => {
+    engine(on)
+    mock.clock(on)
+    const answer = (await $.command.run({ command: 'effortless', args: 'down' } as never)) as { text?: string }
+    expect(answer.text).toContain('switched off')
+  })
+
+  test('readConfig keeps only parts that can be switched off, the judge-down alert among them', () => {
+    expect(readConfig({ hide: 'swamp, handoff,bogus,down' }).hide).toEqual(['swamp', 'handoff', 'down'])
+  })
+
+  test('by default the context alert stays off', async ($, on) => {
+    on('session.start', (_$, e) => ({ cwd: e.cwd }) as never)
+    on('command.register', () => ({ value: undefined }) as never)
+    engine(on)
+    const mocked = mock.clock(on)
+    on('session.usage', () => ({ value: { context: { tokens: 900_000, window: 1_000_000, percent: 90 } } }) as never)
+    await $.session.start({ cwd: '.', surface: 'desktop', isInteractive: true } as never)
+    const guide = await $.ui.mount(DESK_BAND)
+    await guide.press({ key: 'setup-close' })
+    await guide.unmount()
+    await mocked.advance(16_000)
+    await drawsNothing($, DESK_BAND)
   })
 
   test('a hidden handoff button is not in the footer; a switched-off context alert does not show', { options: { hide: 'handoff,swamp' } } as never, async ($, on) => {
@@ -2701,7 +2773,7 @@ describe('terminal bands', () => {
     ({ plugin: 'effortless', surface: 'terminal', ...BAND, props: { ...BAND.props, bodyColumns: columns, maxRows: 14 } }) as never
 
   for (const kind of ['swamp', 'cold', 'hot', 'down'] as const) {
-    test(`${kind}: art on the right when wide, none at 80 columns; the effort row stays under it`, async ($, on) => {
+    test(`${kind}: art on the right when wide, none at 80 columns; the effort row stays under it`, ALERTS_ON, async ($, on) => {
       engine(on)
       mock.clock(on)
       await start($, on)
@@ -2760,7 +2832,7 @@ describe('terminal bands', () => {
 })
 
 describe('dashboard', () => {
-  const DASH = { options: { layout: 'default' } } as never
+  const DASH = { options: { layout: 'default', hide: 'reason' } } as never
   const start = async ($: Engine, on: On, surface: 'desktop' | 'terminal' = 'desktop') => {
     on('session.start', (_$, e) => ({ cwd: e.cwd }) as never)
     on('command.register', () => ({ value: undefined }) as never)
@@ -3223,7 +3295,7 @@ describe('a chat opened again', () => {
     await guide.unmount()
   }
 
-  test('two hours after its last response: the cache shows cold at once', async ($, on) => {
+  test('two hours after its last response: the cache shows cold at once', ALERTS_ON, async ($, on) => {
     engine(on)
     on('session.usage', () => ({ value: { context: { tokens: 500_000, window: 1_000_000, percent: 50 } } }) as never)
     mock.clock(on)

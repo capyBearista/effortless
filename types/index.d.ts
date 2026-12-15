@@ -61,13 +61,13 @@ export type SettingsDraft = {
   openrouterKey?: string
   judgeTimeoutMs?: string
   judgeBudgetMs?: string
-  /** Comma-separated parts switched off: handoff, cold, swamp, hot, down. */
+  /** Comma-separated parts switched off: handoff, timer, reason, swamp, hot, cold, down. */
   hide?: string
   key?: string
   swampAt?: string
   /** default (dashboard band) or minimal (footer buttons). */
   layout?: string
-  /** haiku (Haiku writes the compaction's summary) or session (the chat's own model). */
+  /** native (Claude Code native compaction) or haiku (Haiku writes the compaction's summary). */
   compactWith?: string
   /** advised (the slot is Compact until Haiku advises a handoff) or always (the slot is the Handoff button). */
   handoffButton?: string
