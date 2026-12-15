@@ -215,6 +215,14 @@ claude plugin test .
 claude --plugin-dir .
 ```
 
+This repo is a fork of [HeyCubit/effortless](https://github.com/HeyCubit/effortless). After you clone it, run this once, so that `gh` opens pull requests and issues on this fork, not on the upstream repo:
+
+```bash
+gh repo set-default capyBearista/effortless
+```
+
+`gh` keeps this setting in the clone's own `.git/config`, so each new clone needs it again.
+
 `tools/render-band` draws the bar the way the desktop app does, without opening it; the images in this README come from it.
 
 ## License
