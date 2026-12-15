@@ -1,5 +1,5 @@
 ---
-description: effortless settings and tools. /effortless settings, handoff, setup, auto, stats; try a band with cold, swamp, hot or down.
+description: effortless settings and tools. /effortless settings, handoff, setup, auto, stats; try a band with cold, swamp, hot or down while its alert is on.
 argument-hint: settings | debug | handoff [full] [focus] | setup | auto | stats | cold | swamp | hot | down
 ---
 

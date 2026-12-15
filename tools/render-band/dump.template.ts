@@ -19,7 +19,7 @@ type Params = {
   options: Record<string, string>
   // Buttons pressed on the band, by key, before the dump (e.g. dash-settings opens the settings panel).
   press: string[]
-  // An /effortless subcommand run before the dump (e.g. 'cold' or 'swamp' to show a test band).
+  // An /effortless subcommand run before the dump (e.g. 'cold' or 'swamp' to show a test band, if that alert is switched on).
   command: string
   // --trace MS: press on the drawn band itself and log the tree after every act and every 20 ms of the clock for MS,
   // so the page can replay each redraw in time (the patched copy logs RIG-RENDER on each ui.render of the band).

@@ -630,6 +630,9 @@ async function toggleSave($: EngineInterface): Promise<string> {
   return saving ? 'save mode off' : 'save mode on, Auto stays at medium or below until the limit resets'
 }
 
+/** The reply to a test word whose alert is switched off: nothing is drawn, so say where it is switched on. */
+const switchedOff = (label: string) => `The ${label} is switched off, so no band shows. Switch it on in Settings → Handoff & alerts.`
+
 /** Below this a cold cache costs too little to warn about: the next message rereads the chat at full price once. */
 const COLD_MIN_TOKENS = 400_000
 
@@ -2219,7 +2222,7 @@ export const register: Register = (on, options) => {
   applyTheme()
   pluginOptions = options
   on('session.compact', async ($, e, next) => {
-    // A subagent's own compaction, the session's model by choice: Claude Code's own.
+    // A subagent's own compaction, or Claude Code native by choice: Claude Code's own.
     if (e.agentId !== undefined || config.compactWith !== 'haiku') return next(e)
     // Ahead-of-time summaries would be written by the chat's model and then not used: none.
     if (e.trigger === 'precompute') return { skip: 'effortless compacts with Haiku when it is time' }
@@ -2227,7 +2230,7 @@ export const register: Register = (on, options) => {
     const messages = Array.isArray(e.messages) && e.messages.length ? e.messages : await $.session.messages().catch(() => [])
     const got = await haikuCompaction($, messages, e.instructions).catch((error: unknown) => ({ fail: String(error).slice(0, 80) }))
     if ('fail' in got) {
-      $.ui.toast(`effortless: Haiku could not compact (${got.fail}). The chat's own model does it.`)
+      $.ui.toast(`effortless: Haiku could not compact (${got.fail}). Claude Code compacts as usual.`)
       return next(e)
     }
     lastHaikuCompact = Date.now()
@@ -2360,8 +2363,8 @@ export const register: Register = (on, options) => {
       await toggleAutoEffort($)
       return { text: (await read($, isAuto)) ? 'Auto on: effort is picked for every prompt.' : 'Auto off: the effort is yours.' }
     }
-    // A test aid: marks the cache cold now, so the Compact button can be tried without waiting out the hour.
     if (arg === 'hot') {
+      if (config.hide.includes('hot')) return { text: switchedOff('Running low alert') }
       // Shows the running-hot band now, to try it: the next check puts back the real figures.
       await update($, hotHidden, () => null)
       await $.store.set('hotClosed', null).catch(() => undefined)
@@ -2370,12 +2373,14 @@ export const register: Register = (on, options) => {
       return { text: 'The running-hot band is showing now (a test). It goes away at the next check unless a limit really is close.' }
     }
     if (arg === 'down') {
+      if (config.hide.includes('down')) return { text: switchedOff('Judge down alert') }
       await update($, judgeDownHidden, () => null)
       await update($, judgeDown, () => 'A decision model is out of credits (402)')
       $.ui.invalidate('ui.render')
       return { text: 'The judge-down band is showing now (a test). It goes away once the judge answers again.' }
     }
     if (arg === 'swamp') {
+      if (config.hide.includes('swamp')) return { text: switchedOff('Context alert') }
       // Shows the swamp band now, to try it: the next check puts back the real figure.
       await update($, swampHiddenAt, () => null)
       await update($, swamped, () => SWAMP_TOKENS)
@@ -2436,12 +2441,16 @@ model used: ${lastRequest ? `${lastRequest.model} at ${lastRequest.effort ?? 'no
       $.ui.invalidate('ui.render')
       return { text: 'The effortless setup is open above the prompt.' }
     }
+    // A test aid: marks the cache cold now, without waiting out the hour.
     if (arg === 'cold') {
+      // The cache counts as cold whether or not its alert shows, so a handoff can be tried on it either way.
       coldForced = true
       cacheExpires = await $.clock.now()
       await update($, cacheLeft, () => 0)
+      await update($, isColdHidden, () => false)
       $.ui.invalidate('ui.render')
-      return { text: 'The cache shows as cold now (a test). Compact is in the footer. The next response restarts the countdown.' }
+      const shown = config.hide.includes('cold') ? switchedOff('Cold cache alert') : 'The cold-cache band is showing now.'
+      return { text: `The cache counts as cold now (a test). ${shown} The next response restarts the countdown.` }
     }
     if (arg === 'stats' || arg === 'saved') return { text: `Auto, this session:\n${savedText(await read($, saved))}` }
     return { text: 'Try /effortless settings, debug, handoff [full], setup, auto, stats, save, cold, swamp, hot or down.' }
@@ -2976,7 +2985,7 @@ model used: ${lastRequest ? `${lastRequest.model} at ${lastRequest.effort ?? 'no
         handoff: `${shown.handoffSkill ? `/${shown.handoffSkill}` : 'Built in'} · compact alert at ${shown.swampAt}%`,
         show: `${shown.layout === 'minimal' ? 'Minimal' : 'Dashboard'} · ${2 - ['timer', 'reason'].filter(h => hidden.includes(h)).length} of 2 on`,
       }
-      // The cache timer, the judge's line (who picked and how sure) and the three alerts can be switched off here (an
+      // The cache timer, the judge's line (who picked and how sure) and the four alerts can be switched off here (an
       // alert's ✕ only closes it for now); the rest is the mod itself. A ticked box in plain text, dim when off: lighter than a row of white buttons.
       const box = ([part, label]: readonly [Hideable, string]) => {
         const off = hidden.includes(part)
@@ -2988,7 +2997,7 @@ model used: ${lastRequest ? `${lastRequest.model} at ${lastRequest.effort ?? 'no
       }
       const toggles = ([['timer', 'Cache timer'], ['reason', 'Judge line']] as const).map(box)
       // The alerts sit in the Handoff card, next to the share of context the context alert waits for.
-      const alertToggles = ([['swamp', 'Context alert'], ['hot', 'Running low alert'], ['cold', 'Cold cache alert']] as const).map(box)
+      const alertToggles = ([['swamp', 'Context alert'], ['hot', 'Running low alert'], ['cold', 'Cold cache alert'], ['down', 'Judge down alert']] as const).map(box)
       // The slider: five stops, the marker on the one in force. No animation, a click moves it.
       const track: unknown[] = []
       for (const n of [-2, -1, 0, 1, 2]) {
@@ -3288,7 +3297,7 @@ model used: ${lastRequest ? `${lastRequest.model} at ${lastRequest.effort ?? 'no
                 ...[...new Set([...(shown.handoffSkill ? [shown.handoffSkill] : []), ...skillNames])].map(name => ({ value: name, label: `/${name}` })),
               ], onSelect: v => set('handoffSkill')(v === '-' ? '' : v) }),
             // Which model writes a compaction's summary.
-            pick({ key: "settings-compact-with", label: "Compact with", value: shown.compactWith, options: [{ value: 'haiku', label: 'Haiku' }, { value: 'session', label: "Chat's model" }], onSelect: set('compactWith') }),
+            pick({ key: "settings-compact-with", label: "Compact with", value: shown.compactWith, options: [{ value: 'native', label: 'Claude Code native' }, { value: 'haiku', label: 'Haiku' }], onSelect: set('compactWith') }),
             pick({ key: "settings-swamp", label: "Compact alert at", value: shown.swampAt, options: SWAMP_STEPS.map(n => ({ value: String(n), label: `${n}%` })), onSelect: set('swampAt') }),
             pick({ key: "settings-handoff-button", label: "Handoff button", value: shown.handoffButton, options: [{ value: 'advised', label: 'When advised' }, { value: 'always', label: 'Always' }], onSelect: set('handoffButton') }),
             ...alertToggles,

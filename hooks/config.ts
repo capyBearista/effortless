@@ -46,8 +46,8 @@ export type JudgeConfig = {
   swampAt: number
   /** default: the dashboard band above the prompt; minimal: the footer's small buttons and no band. */
   layout: 'default' | 'minimal'
-  /** Who writes a compaction's summary: Haiku (the default, a fraction of the price) or the chat's own model. */
-  compactWith: 'haiku' | 'session'
+  /** Who writes a compaction's summary: Claude Code native (the default) or Haiku. */
+  compactWith: 'native' | 'haiku'
   /** advised: the footer slot is Compact until Haiku advises a handoff. always: it is always the Handoff button. */
   handoffButton: 'advised' | 'always'
   /** on: every subagent the chat sends off gets an effort picked by the judge before it starts. */
@@ -61,11 +61,12 @@ export type JudgeConfig = {
 /** The swamp thresholds the settings offer, in percent of the context window. */
 export const SWAMP_STEPS = [10, 20, 30, 40, 50, 60, 70, 80] as const
 
-/** The parts of effortless a person can switch off: the footer's handoff button, the cache timer and the judge's line.
- * The context (swamp), running-low (hot) and cold-cache alerts can be switched off for good in Customize; the judge-down
- * alert always shows. Each alert also has its own ✕. */
-export const HIDEABLE = ['handoff', 'timer', 'reason', 'swamp', 'hot', 'cold'] as const
+/** The parts of effortless a person can switch off: the footer's handoff button, the cache timer, the judge's line and
+ * the context (swamp), running-low (hot), cold-cache and judge-down alerts. Each alert also has its own ✕. */
+export const HIDEABLE = ['handoff', 'timer', 'reason', 'swamp', 'hot', 'cold', 'down'] as const
 export type Hideable = (typeof HIDEABLE)[number]
+/** Off until switched on: the judge's line and every alert but judge-down. */
+const HIDDEN_BY_DEFAULT: readonly Hideable[] = ['reason', 'swamp', 'hot', 'cold']
 const JUDGE_TIMEOUT_MS = 4000
 const JUDGE_BUDGET_MS = 8000
 
@@ -81,10 +82,10 @@ export let config: JudgeConfig = {
   bias: 0,
   floor: 'low',
   ceiling: 'max',
-  hide: ['reason'],
+  hide: [...HIDDEN_BY_DEFAULT],
   swampAt: 70,
   layout: 'default',
-  compactWith: 'haiku',
+  compactWith: 'native',
   handoffButton: 'advised',
   helpers: 'off',
   theme: 'violet',
@@ -127,13 +128,13 @@ export function readConfig(options: unknown): JudgeConfig {
     ceiling: EFFORTS.includes(str(o.effortCeiling) as Effort) ? (str(o.effortCeiling) as Effort) : 'max',
     swampAt: SWAMP_STEPS.includes(Number(str(o.swampAt)) as (typeof SWAMP_STEPS)[number]) ? Number(str(o.swampAt)) : 70,
     layout: str(o.layout) === 'minimal' ? 'minimal' : 'default',
-    compactWith: str(o.compactWith) === 'session' ? 'session' : 'haiku',
+    compactWith: str(o.compactWith) === 'haiku' ? 'haiku' : 'native',
     handoffButton: str(o.handoffButton) === 'always' ? 'always' : 'advised',
     helpers: str(o.helpers) === 'on' ? 'on' : 'off',
     theme: THEMES.find(t => t === str(o.theme)) ?? 'violet',
     appearance: (['dark', 'light'] as const).find(a => a === str(o.appearance)) ?? 'auto',
-    // The judge's line is off until switched on; an empty string saved from the panel means everything shows.
-    hide: (o.hide === undefined ? 'reason' : str(o.hide))
+    // An empty string saved from the panel means everything shows.
+    hide: (o.hide === undefined ? HIDDEN_BY_DEFAULT.join(',') : str(o.hide))
       .split(',')
       .map(part => part.trim())
       .filter((part): part is Hideable => (HIDEABLE as readonly string[]).includes(part)),
