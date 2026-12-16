@@ -215,6 +215,12 @@ claude plugin test .
 claude --plugin-dir .
 ```
 
+To typecheck, first start one interactive `claude --plugin-dir .` session from the repo root. Claude Code then writes the plugin types and the `tsconfig.json` that this repo's `tsconfig.json` extends into `.claude-plugin/types/` (ignored by git). A headless `claude -p` run and `claude plugin test .` do not write them. Then run:
+
+```bash
+npx -p typescript tsc -p .
+```
+
 This repo is a fork of [HeyCubit/effortless](https://github.com/HeyCubit/effortless). After you clone it, run this once, so that `gh` opens pull requests and issues on this fork, not on the upstream repo:
 
 ```bash
