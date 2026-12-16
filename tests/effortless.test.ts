@@ -695,6 +695,17 @@ describe('named level', () => {
     expect(asked.length).toBe(1)
     expect(sent[1].effort).toBe('low')
   })
+
+  test("with the judge's line on, the terminal row credits a named level to the person", { options: { hide: '' } } as never, async ($, on) => {
+    engine(on)
+    judgeSays(on, '{"haiku":"low","sonnet":"low","opus":"low","why":"small"}')
+    recordSteps(on)
+    await $.prompt.submit({ text: 'max effort: find why the relay drops messages', wait: false, origin: { kind: 'composer' } })
+    await step($, 'max')
+    const ui = await $.ui.mount({ plugin: 'effortless', surface: 'terminal', ...BAND })
+    expect(await drawn(ui)).toContain('You: you asked for it')
+    await ui.unmount()
+  })
 })
 
 describe('state from an older version', () => {
@@ -985,6 +996,24 @@ describe('a level picked by hand, in the minimal look', () => {
     const ui = await $.ui.mount({ plugin: 'effortless', surface: 'terminal', ...BAND })
     await ui.press({ key: 'e-low' })
     expect(JSON.stringify(await ui.find({ key: 'e-low' }))).toContain('"label":"low · manual"')
+    await ui.unmount()
+  })
+
+  test("by default the row leaves out who picked and why", async ($, on) => {
+    engine(on)
+    recordCommands(on)
+    const ui = await $.ui.mount({ plugin: 'effortless', surface: 'terminal', ...BAND })
+    await ui.press({ key: 'e-low' })
+    expect(await drawn(ui)).not.toContain('You:')
+    await ui.unmount()
+  })
+
+  test("with the judge's line switched on, the row says who picked", { options: { hide: '' } } as never, async ($, on) => {
+    engine(on)
+    recordCommands(on)
+    const ui = await $.ui.mount({ plugin: 'effortless', surface: 'terminal', ...BAND })
+    await ui.press({ key: 'e-low' })
+    expect(await drawn(ui)).toContain('You:')
     await ui.unmount()
   })
 })
@@ -1593,6 +1622,22 @@ describe('judge failures are said', () => {
     expect(asked.length).toBe(2)
     expect(said.filter(t => t.includes('out of credits')).length).toBe(1)
     expect(said[0]).toContain('Haiku judges for now')
+  })
+
+  test('a switched-off judge-down alert: no pop-up when the judge fails', { options: { decisionModels: 'typesafe/jev-latest', hide: 'reason,swamp,hot,cold,down' } } as never, async ($, on) => {
+    engine(on, { TYPESAFE_API_KEY: 'k' })
+    mock.clock(on)
+    const asked = judgeSays(on, '{"haiku":"low","sonnet":"low","opus":"low","why":"x"}')
+    on('http.fetch', () => ({ value: { status: 402, ok: false, headers: {}, text: 'payment required' } }))
+    const said: string[] = []
+    on('ui.toast', (_$, e) => {
+      said.push(String((e as { text?: string }).text ?? e))
+      return { value: undefined } as never
+    })
+    await $.prompt.submit({ text: 'first question here', wait: false, origin: { kind: 'composer' } })
+    await $.prompt.submit({ text: 'second question here', wait: false, origin: { kind: 'composer' } })
+    expect(asked.length).toBe(2)
+    expect(said.filter(t => t.includes('Haiku judges for now'))).toEqual([])
   })
 })
 
@@ -4034,7 +4079,7 @@ describe('decision models (fork)', () => {
     expect(sent[0].effort).toBe('low')
   })
 
-  test('unsure, and Haiku gives no answer either: the effort in force is kept and the band says so', { options: { decisionModels: CHAIN, openrouterKey: 'or-k' } } as never, async ($, on) => {
+  test('unsure, and Haiku gives no answer either: the effort in force is kept and the band says so', { options: { decisionModels: CHAIN, openrouterKey: 'or-k', hide: 'swamp,hot,cold' } } as never, async ($, on) => {
     engine(on)
     mock.clock(on)
     on('model.complete', () => ({ value: { isAnswered: false as const } }) as never)
@@ -4103,7 +4148,7 @@ describe('decision models (fork)', () => {
     expect(sent[0].effort).toBe('high')
   })
 
-  test('a switch away from an unsure pick takes the new model\'s sure answer, and says how sure', { options: { decisionModels: CHAIN, openrouterKey: 'or-k' } } as never, async ($, on) => {
+  test('a switch away from an unsure pick takes the new model\'s sure answer, and says how sure', { options: { decisionModels: CHAIN, openrouterKey: 'or-k', hide: 'swamp,hot,cold' } } as never, async ($, on) => {
     engine(on)
     mock.clock(on)
     on('classic.PostModelSwitch', () => ({}) as never)

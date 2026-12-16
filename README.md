@@ -11,7 +11,7 @@
 https://github.com/user-attachments/assets/9b5af48e-2ad8-4826-9443-4aeea1306664
 
 > [!NOTE]
-> **Fork: decision-model chain.** This fork of [HeyCubit/effortless](https://github.com/HeyCubit/effortless) can ask an ordered list of decision models before Haiku, on OpenCode Zen, OpenRouter or TypeSafe. Each failure (error, timeout, unusable answer) passes to the next model; a model with no key is skipped. When none answers, Haiku judges and one toast says why.
+> **Fork: decision-model chain.** This fork of [HeyCubit/effortless](https://github.com/HeyCubit/effortless) can ask an ordered list of decision models before Haiku, on OpenCode Zen, OpenRouter or TypeSafe. Each failure (error, timeout, unusable answer) passes to the next model; a model with no key is skipped. When none answers, Haiku judges and one toast says why, unless the Judge down alert is switched off.
 >
 > Set it up in effortless itself: the setup guide's decision-model step offers free Jev on OpenCode Zen, an OpenRouter key or a TypeSafe key, and Settings → Judge → **Models** adds, reorders and removes models. A key pasted there is kept in `~/.config/openrouter/effortless.env` (owner-only), since a mod cannot write Claude Code's secret settings. The same options are in `/plugin` → effortless → Configure:
 >
@@ -93,7 +93,7 @@ To update: `claude plugin marketplace update capybearista; claude plugin update 
 | **Compact** | compacts the chat. It turns into a glowing **Handoff** when Haiku says a fresh chat would pay off, with Compact as quiet text beside it. Set Settings → Handoff → Handoff button to **Always** to keep Handoff on the bar |
 | **⚙** | settings |
 
-Prefer it quiet? Settings → Customize has a **Minimal** look with no bar. It also sets the **Appearance** (match, dark or light: in the desktop app, Match follows the app's own light or dark; in the terminal, Claude Code's theme) and the **Theme** (violet, Claude orange or cherry blossom).
+Prefer it quiet? Settings → Customize has a **Minimal** look with no bar. In the terminal, the effort row says who picked the level and why (the judge, or You) only while **Judge line** is ticked on the same card; the lit level still says `manual` or `kept`. It also sets the **Appearance** (match, dark or light: in the desktop app, Match follows the app's own light or dark; in the terminal, Claude Code's theme) and the **Theme** (violet, Claude orange or cherry blossom).
 
 ### When a chat gets heavy
 
@@ -129,7 +129,7 @@ Haiku also picks the effort, unless you add a decision model, a faster one such 
 | `auto` (default) | The decision models first, in the order set, then Haiku. With none set: Haiku alone |
 | `haiku` | Haiku only, a key is never used |
 
-A key set with `/plugin configure` is kept in Claude Code's secure storage. A key pasted in the setup guide or the Judge card is written in plain text to `~/.config/jev/.env`, never to a file of this repo. If every decision model fails or runs out of time, Haiku judges that prompt and effortless tells you why once per session (out of credits, key rejected, no answer).
+A key set with `/plugin configure` is kept in Claude Code's secure storage. A key pasted in the setup guide or the Judge card is written in plain text to `~/.config/jev/.env`, never to a file of this repo. If every decision model fails or runs out of time, Haiku judges that prompt and effortless tells you why once per session (out of credits, key rejected, no answer), unless the Judge down alert is switched off in Settings → Handoff & alerts.
 
 Short follow-ups such as "go", "ok" or "yes" keep the effort already picked and ask no judge.
 
@@ -170,13 +170,6 @@ all numbers and limits are in [bench/RESULTS.md](bench/RESULTS.md).
 ## Models
 
 effortless assumes every Opus, Sonnet, Haiku and Fable release keeps the prompt cache when effort changes. Claude Code's docs say that holds for Opus, Sonnet and Haiku 5.5 and for Fable 5.1 and later. effortless does not check the version, so on older models, which rewrite the cache, and on Bedrock, Google Cloud's Agent Platform, a Claude apps gateway, with `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` set, or in a HIPAA organisation, Auto still changes effort and each change can rewrite the cache. Models outside those four families pause Auto, and the footer says `Paused`.
-
-## Split view
-
-In the desktop app's split view, Claude Code draws plugin bars only in the left pane. The right pane still draws
-replies, so when a chat went cold, is getting swamped or runs hot, a small card in the bar's colours hangs under the
-newest reply, naming the command that does what the bar's button would: `/compact`, `/effortless handoff` or
-`/effortless save`.
 
 ## In the terminal
 

@@ -75,8 +75,6 @@ async function setHandoffCard($: EngineInterface, kind: HandoffCard['kind'], ful
   }
 }
 
-// The newest reply's text, so the warning card goes under its last block and nowhere else.
-const lastAnswer = atom({ plugin: 'effortless', key: 'lastAnswer' } as const, '')
 const lastTurn = atom({ plugin: 'effortless', key: 'lastTurn' } as const, null)
 // The weighted tokens of the main thread's requests since the prompt; kept in lastTurn when the turn ends.
 let turnCost = 0
@@ -212,7 +210,8 @@ async function typesafeKey($: EngineInterface): Promise<string | undefined> {
 }
 
 const warned = new Set<string>()
-/** Tells the person once per session and reason that their judge failed and Haiku stands in. */
+/** Tells the person once per session and reason that their judge failed and Haiku stands in, unless the judge-down
+ * alert is switched off. */
 function warnJudge($: EngineInterface, reason: string) {
   // A test from the settings panel takes the reason for its own line, with no toast and no judge-down band.
   if (judgeTesting) {
@@ -221,7 +220,7 @@ function warnJudge($: EngineInterface, reason: string) {
   }
   void proof($, `judge fallback: ${reason}`)
   void update($, judgeDown, () => reason).then(() => $.ui.invalidate('ui.render'))
-  if (warned.has(reason)) return
+  if (config.hide.includes('down') || warned.has(reason)) return
   warned.add(reason)
   $.ui.toast(`effortless: ${reason}. Haiku judges for now.`)
 }
@@ -2089,7 +2088,9 @@ async function effortRows($: EngineInterface, e: RenderInput<'AbovePrompt'>, opt
     : notAligned
       ? `/effort shows ${EFFORT_LABELS[shownByApp as Effort] ?? shownByApp}`
       : current
-        ? `${current.by === 'manual' ? 'You' : current.by === 'decision' ? (current.judgeName ?? 'Decision model') : 'Haiku'}: ${current.why}`
+        ? config.hide.includes('reason')
+          ? ''
+          : `${current.by === 'manual' || current.by === 'named' ? 'You' : current.by === 'decision' ? (current.judgeName ?? 'Decision model') : 'Haiku'}: ${current.why}`
         : auto
           ? 'Picks the effort at the next prompt'
           : 'Pick an effort'
@@ -2325,8 +2326,6 @@ export const register: Register = (on, options) => {
       heldPick = null
       if (await read($, isAuto)) await choose($, held)
     }
-    // The newest reply's text: its last block carries the warning card (see AssistantMessage).
-    if (!e.agentId && e.reason === 'answer') await update($, lastAnswer, () => e.answer.trim())
     if (!e.agentId && turnCost > 0) await update($, lastTurn, () => ({ cost: turnCost, ms: e.durationMs ?? 0 }))
     // A landed handoff card stays under the first reply after it, and goes with the next.
     if (!e.agentId) {
@@ -2852,8 +2851,7 @@ model used: ${lastRequest ? `${lastRequest.model} at ${lastRequest.effort ?? 'no
     )
   })
 
-  on('ui.render', { component: 'TurnDuration' }, async ($, e, next) => {
-    if (config.hide.includes('line')) return next(e)
+  on('ui.render', { component: 'TurnDuration' }, async ($, e) => {
     const { Box, Text } = themedEls($.ui.resolve(e))
     const v = await snap($)
     const effortNow = effortOf(v)
